@@ -1,5 +1,5 @@
 // Guarda solo la pantalla para que abra rápido. Nunca guarda datos de clientes (esos vienen del servidor de Google).
-const C = 'referido-v1';
+const C = 'referido-v2';
 const BASE = new URL('./', self.location).pathname;
 const FILES = ['', 'index.html', 'yenny.html', 'estilos.css', 'comun.js', 'vendedor.js', 'yenny.js', 'config.js', 'logo.webp', 'icon.svg']
   .map(f => BASE + f);

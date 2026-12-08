@@ -90,11 +90,14 @@
     }).catch(function (x) { App.limpiar(cuerpo).appendChild(h('div', { class: 'aviso mal', text: x.message })); });
   }
 
+  // El servidor decide el grupo de cada referido (f.grupo).
   var GRUPOS = [
-    ['llamar', 'Para llamar', function (f) { return f.enCola; }],
-    ['despues', 'Más adelante', function (f) { return !f.enCola && f.resultado !== 'agendo' && ['no_interesa', 'numero_malo', 'no_llamar'].indexOf(f.resultado) < 0; }],
-    ['citas', 'Citas', function (f) { return f.resultado === 'agendo'; }],
-    ['cerrados', 'Cerrados', function (f) { return ['no_interesa', 'numero_malo', 'no_llamar'].indexOf(f.resultado) >= 0; }],
+    ['llamar', 'Para llamar', function (f) { return f.grupo === 'llamar'; }],
+    ['seguimiento', 'Seguimiento', function (f) { return f.grupo === 'seguimiento'; }],
+    ['citas', 'Citas agendadas', function (f) { return f.grupo === 'citas'; }],
+    ['ventas', 'Ventas', function (f) { return f.grupo === 'ventas'; }],
+    ['postventa', 'Post venta', function (f) { return f.grupo === 'postventa'; }],
+    ['descartados', 'Descartados', function (f) { return f.grupo === 'descartados'; }],
     ['todos', 'Todos', function () { return true; }]
   ];
 
@@ -114,7 +117,8 @@
     cuerpo.appendChild(nav);
     var g = GRUPOS.filter(function (x) { return x[0] === vista.filtro; })[0];
     var l = vista.lista.filter(g[2]);
-    if (vista.filtro === 'despues') l.sort(function (a, b) { return (aISO(a.volver || a.descansa) || '9') < (aISO(b.volver || b.descansa) || '9') ? -1 : 1; });
+    if (vista.filtro === 'postventa') l.sort(function (a, b) { return (aISO(a.fechaServicio) || '9') < (aISO(b.fechaServicio) || '9') ? -1 : 1; });
+    if (vista.filtro === 'seguimiento') l.sort(function (a, b) { return (aISO(a.volver || a.descansa) || '9') < (aISO(b.volver || b.descansa) || '9') ? -1 : 1; });
     if (vista.filtro === 'citas') l.sort(function (a, b) { return aISO(a.fechaCita) + a.horaCita < aISO(b.fechaCita) + b.horaCita ? -1 : 1; });
     if (!l.length) cont.appendChild(h('div', { class: 'vacio', text: vista.filtro === 'llamar' ? '¡Nadie pendiente por hoy!' : 'Nada aquí.' }));
     l.forEach(function (f) { cont.appendChild(filaItem(f, false, l)); });
@@ -125,14 +129,16 @@
 
   function etiquetas(f) {
     var out = [];
-    if (f.leToca) out.push(h('span', { class: 'etq morado', text: 'Le toca hoy' + (f.horaVolver ? ' ' + f.horaVolver : '') }));
+    if (f.leToca && /^(No home|Reset)/.test(f.estado)) out.push(h('span', { class: 'etq rojo', text: f.estado }));
+    else if (f.leToca) out.push(h('span', { class: 'etq morado', text: 'Le toca hoy' + (f.horaVolver ? ' ' + f.horaVolver : '') }));
     if (f.estado && !f.leToca) {
-      var c = /^Cita/.test(f.estado) ? 'verde' : /^Cerrado/.test(f.estado) ? 'rojo' : /^Nuevo/.test(f.estado) ? 'mango' : '';
+      var c = /^(Cita|Venta|Servicio)/.test(f.estado) ? 'verde' : /^(Cerrado|Post venta)/.test(f.estado) ? 'rojo' : /^Nuevo/.test(f.estado) ? 'mango' : '';
       out.push(h('span', { class: 'etq ' + c, text: f.estado }));
     }
     if (f.hora) out.push(h('span', { class: 'etq', text: 'Mejor: ' + f.hora }));
     if (f.wa) out.push(h('span', { class: 'etq verde', text: 'WhatsApp enviado' }));
     if (f.repetido) out.push(h('span', { class: 'etq rojo', text: 'Repetido' }));
+    if (f.origen === 'Cita instantánea') out.push(h('span', { class: 'etq morado', text: 'Cita sacada por ' + f.vendedorNombre }));
     return out;
   }
 
@@ -182,6 +188,8 @@
       f.repetido ? h('div', { class: 'aviso mal', text: 'Este número también está en: ' + f.repetido }) : null,
       f.fechaCita ? h('div', { class: 'aviso ok', text: 'Cita: ' + f.fechaCita + ' ' + f.horaCita }) : null,
       f.notas ? h('details', { class: 'extra' }, h('summary', { text: 'Historial (' + f.intentos + ' llamadas)' }), h('div', { class: 'hist', text: f.notas })) : null));
+
+    if (f.grupo === 'ventas' || f.grupo === 'postventa') { cuerpo.appendChild(panelServicio(f, grupo)); return; }
 
     // resultado
     var ops = h('div', { class: 'ops', role: 'group', 'aria-label': 'Qué pasó' });
@@ -285,5 +293,62 @@
       }
       if (sig && vista.filtro === 'llamar') verFicha(sig, nueva); else verLista();
     }).catch(verLista);
+  }
+
+  // ------------------------------------------------------------ post venta (v2)
+  function panelServicio(f, grupo) {
+    var err = h('div', { 'aria-live': 'polite' });
+    var notas = h('textarea', { placeholder: 'Notas (opcional)', 'aria-label': 'Notas' });
+    var enviar = function (datos, btn, msg) {
+      btn.disabled = true;
+      App.api('servicio', Object.assign({ vendedor: f.vendedor, id: f.id, notas: notas.value.trim() }, datos)).then(function (r) {
+        btn.disabled = false;
+        if (revisarSesion(r)) return;
+        if (r.error) { App.limpiar(err).appendChild(h('div', { class: 'aviso mal', text: r.error })); return; }
+        App.toast(r.citaCal === 'error' ? 'Guardado, pero NO entró al calendario. Avísale a David.' : msg);
+        abrirVendedor(f.vendedor, f.vendedorNombre);
+      }).catch(function (x) { btn.disabled = false; App.limpiar(err).appendChild(h('div', { class: 'aviso mal', text: x.message })); });
+    };
+    var hoy = hoyISO();
+    if (f.grupo === 'ventas') {
+      var tipo = '';
+      var chips = h('div', { class: 'chips' });
+      ['Instalar filtro', 'Curar ollas', 'Otro'].forEach(function (t) {
+        chips.appendChild(h('button', { type: 'button', class: 'chip', 'aria-pressed': 'false', text: t, onclick: function (e) {
+          Array.prototype.forEach.call(chips.children, function (x) { x.setAttribute('aria-pressed', 'false'); });
+          e.currentTarget.setAttribute('aria-pressed', 'true'); tipo = t;
+        } }));
+      });
+      var det = h('input', { type: 'text', placeholder: 'Detalle (opcional)', 'aria-label': 'Detalle', autocomplete: 'off' });
+      var fe = h('input', { type: 'date', 'aria-label': 'Para cuándo (opcional)', min: hoy });
+      var b = h('button', { type: 'button', class: 'btn pri', style: 'margin-top:12px', text: 'Pasar a Post venta', onclick: function () {
+        if (!tipo) { App.limpiar(err).appendChild(h('div', { class: 'aviso mal', text: 'Elige qué servicio necesita.' })); return; }
+        enviar({ paso: 'pedir', tipo: tipo, detalle: det.value.trim(), fecha: fe.value }, b, 'Pasó a Post venta');
+      } });
+      return h('section', { class: 'card' }, h('h2', { text: '💰 Cliente con venta' }),
+        h('p', { class: 'sub', style: 'margin-top:0', text: '¿Necesita un servicio?' }), chips,
+        h('span', { class: 'rot', text: 'Detalle' }), det, h('span', { class: 'rot', text: 'Para cuándo (opcional)' }), fe,
+        h('span', { class: 'rot', text: 'Notas' }), notas, err, b);
+    }
+    // post venta
+    var fs = h('input', { type: 'date', 'aria-label': 'Fecha del servicio', min: hoy, value: aISO(f.fechaServicio) });
+    var hs = h('input', { type: 'time', 'aria-label': 'Hora del servicio', value: f.horaServicio || '' });
+    var dir = h('input', { type: 'text', placeholder: 'Dirección', 'aria-label': 'Dirección del servicio', value: f.direccion || '', autocomplete: 'off' });
+    var bA = h('button', { type: 'button', class: 'btn verde', style: 'margin-top:10px', text: '📅 Agendar servicio', onclick: function () {
+      if (!fs.value || !hs.value || !dir.value.trim()) { App.limpiar(err).appendChild(h('div', { class: 'aviso mal', text: 'Pon fecha, hora y dirección.' })); return; }
+      enviar({ paso: 'agendar', fecha: fs.value, hora: hs.value, direccion: dir.value.trim() }, bA, 'Servicio agendado y enviado al calendario');
+    } });
+    var bN = h('button', { type: 'button', class: 'btn suave', text: 'No contestó', onclick: function () { enviar({ paso: 'nota', detalle: 'No contestó' }, bN, 'Anotado'); } });
+    var bH = h('button', { type: 'button', class: 'btn sec', text: '✔️ Servicio hecho', onclick: function () {
+      if (!confirm('¿Ya se hizo el servicio a ' + f.referido + '?')) return;
+      enviar({ paso: 'hecho' }, bH, 'Servicio hecho: vuelve a Ventas');
+    } });
+    return h('section', { class: 'card' }, h('h2', { text: '🔧 Post venta: ' + f.servicio }),
+      f.horaServicio ? h('div', { class: 'aviso ok', text: 'Agendado: ' + f.fechaServicio + ' ' + f.horaServicio }) :
+        (f.fechaServicio ? h('div', { class: 'aviso ojo', text: 'Lo quiere para: ' + f.fechaServicio }) : null),
+      h('span', { class: 'rot', text: 'Agendar servicio con ' + f.vendedorNombre + ' (hora de California)' }),
+      h('div', { class: 'fila2' }, fs, hs), h('div', { style: 'margin-top:8px' }, dir), bA,
+      h('span', { class: 'rot', text: 'Notas' }), notas, err,
+      h('div', { style: 'margin-top:10px' }, bN, bH));
   }
 })();

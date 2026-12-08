@@ -40,11 +40,12 @@
       h('img', { src: 'logo.webp', alt: 'DR Company California', width: '124', height: '34' }),
       h('div', { class: 'quien' }, h('b', { text: yo.nombre }), 'Referidos')));
     var nav = h('nav', { class: 'tabs', role: 'tablist', 'aria-label': 'Secciones' });
-    [['nueva', 'Nueva visita'], ['agregar', 'Agregar a un referidor'], ['mis', 'Mis referidos']].forEach(function (t) {
+    [['nueva', 'Nueva visita'], ['citas', 'Mis citas'], ['agregar', 'Me dio otro'], ['mis', 'Mis referidos']].forEach(function (t) {
       tabs[t[0]] = h('button', { class: 'tab', role: 'tab', type: 'button', text: t[1], onclick: function () {
         if (t[0] === 'nueva') { estado = { modo: 'nueva', visita: '', referidor: null }; verNueva(App.leerLocal('borrador')); }
         if (t[0] === 'agregar') verAgregar();
         if (t[0] === 'mis') verMis();
+        if (t[0] === 'citas') verCitas();
       } });
       nav.appendChild(tabs[t[0]]);
     });
@@ -240,6 +241,16 @@
       h('button', { type: 'button', class: 'btn sec', text: 'Nueva visita', onclick: function () {
         estado = { modo: 'nueva', visita: '', referidor: null }; verNueva();
       } })));
+    // Cita instantánea: si alguno de estos referidos aceptó cita en el momento
+    if (r.ids && r.ids.length) {
+      var c = h('section', { class: 'card' }, h('h3', { text: '¿Alguno te dio cita ahí mismo?' }),
+        h('p', { class: 'sub', style: 'margin-top:4px', text: 'Toca su nombre y Yenny la ve de una vez.' }));
+      r.ids.forEach(function (x) {
+        c.appendChild(h('button', { type: 'button', class: 'item', onclick: function () { formCita({ id: x.id, nombre: x.nombre, referidor: r.referidor }); } },
+          h('b', { text: '📅 ' + x.nombre }), h('span', { class: 'lin', text: 'Le saqué cita' })));
+      });
+      cuerpo.appendChild(c);
+    }
   }
 
   // ------------------------------------------------------------ agregar a un referidor
@@ -303,7 +314,10 @@
         if (!l.length) { res.appendChild(h('div', { class: 'vacio', text: r.lista.length ? 'Nada con esa búsqueda.' : 'Todavía no tienes referidos anotados.' })); return; }
         l.slice(0, 150).forEach(function (x) {
           var cls = /^Cita/.test(x.estado) ? 'verde' : /^Cerrado/.test(x.estado) ? 'rojo' : /^Nuevo/.test(x.estado) ? 'mango' : '';
+          var puedeCita = ['agendo', 'venta', 'no_interesa', 'numero_malo', 'no_llamar'].indexOf(x.resultado) < 0;
           res.appendChild(h('div', { class: 'item' }, h('b', { text: x.referido }),
+            puedeCita ? h('button', { type: 'button', class: 'chip', style: 'float:right;margin-top:-4px', text: '📅 Cita', 'aria-label': 'Le saqué cita a ' + x.referido,
+              onclick: function () { formCita({ id: x.id, nombre: x.referido, referidor: x.referidor, direccion: x.direccion, ciudad: x.ciudad }); } }) : null,
             h('span', { class: 'lin', text: x.tel + (x.ciudad ? ' · ' + x.ciudad : '') }),
             h('span', { class: 'lin', text: 'De ' + x.referidor + (x.relacion ? ' (' + x.relacion + ')' : '') + ' · ' + x.fecha }),
             h('span', { class: 'etq ' + cls, text: x.estado })));
@@ -312,5 +326,174 @@
       filtro.addEventListener('input', pintar);
       pintar();
     }).catch(function (x) { App.limpiar(res).appendChild(h('div', { class: 'aviso mal', text: x.message })); });
+  }
+
+  // ------------------------------------------------------------ mis citas (v2)
+  var BOTONES_VISITA = [['venta', '💰 Venta', 'verde'], ['visita_referidos', '🤝 Solo referidos', ''], ['visita_sin', '➖ Sin venta ni referidos', ''],
+    ['no_home', '🏠 No home', 'rojo'], ['reset', '🔄 Reset (se movió)', '']];
+
+  function verCitas() {
+    marcarTab('citas'); pie.classList.add('oculto');
+    App.limpiar(cuerpo);
+    cuerpo.appendChild(h('button', { type: 'button', class: 'btn pri', style: 'margin-top:8px', text: '+ Cita que saqué yo', onclick: function () { formCita({}); } }));
+    var res = h('div', {}, h('p', { class: 'sub', text: 'Cargando…' }));
+    cuerpo.appendChild(res);
+    App.api('misCitas').then(function (r) {
+      App.limpiar(res);
+      if (r.codigo === 'pin' || r.codigo === 'bloqueado') { pedirPin(); return; }
+      if (r.error) { res.appendChild(h('div', { class: 'aviso mal', text: r.error })); return; }
+      var grupos = [['hoy', 'Hoy'], ['pendiente', 'Sin marcar (días pasados)'], ['proxima', 'Próximas']];
+      var algo = false;
+      grupos.forEach(function (g) {
+        var l = r.citas.filter(function (c) { return c.cuando === g[0]; });
+        if (!l.length) return;
+        algo = true;
+        res.appendChild(h('h2', { style: 'margin:18px 4px 4px;color:#00305E;font-size:19px', text: g[1] + ' (' + l.length + ')' }));
+        l.forEach(function (c) { res.appendChild(tarjetaCita(c)); });
+      });
+      if (!algo) res.appendChild(h('div', { class: 'vacio', text: 'No tienes citas en estos días.' }));
+    }).catch(function (x) { App.limpiar(res).appendChild(h('div', { class: 'aviso mal', text: x.message })); });
+  }
+
+  function tarjetaCita(c) {
+    var dir = [c.direccion, c.ciudad].filter(Boolean).join(', ') + (c.apto ? ' #' + c.apto : '');
+    var card = h('section', { class: 'card' },
+      h('div', { class: 'sub', style: 'font-weight:700;color:#004D99', text: (c.cuando === 'hoy' ? 'Hoy' : c.fecha) + ' · ' + horaBonita(c.hora) +
+        (c.tipo === 'servicio' ? ' · 🔧 ' + c.servicio : '') }),
+      h('h3', { style: 'font-size:21px;margin:2px 0', text: c.nombre }),
+      h('div', { class: 'sub', text: dir || 'Sin dirección' }),
+      h('div', { class: 'sub', text: 'De ' + c.referidor + (c.origen === 'Cita instantánea' ? ' · la sacaste tú' : '') }),
+      c.extra ? h('div', { class: 'aviso ojo', text: '⚠️ ' + c.extra }) : null,
+      h('a', { class: 'btn sec', href: 'tel:' + c.telE164, style: 'margin-top:8px', text: '📞 ' + c.tel }));
+    if (c.tipo === 'servicio') {
+      card.appendChild(h('button', { type: 'button', class: 'btn verde', style: 'margin-top:8px', text: '✔️ Servicio hecho', onclick: function () {
+        if (!confirm('¿Ya hiciste el servicio a ' + c.nombre + '?')) return;
+        App.api('servicio', { id: c.id, paso: 'hecho' }).then(function (r) { if (r.error) { App.toast(r.error); return; } App.toast('Servicio hecho'); verCitas(); })
+          .catch(function (x) { App.toast(x.message); });
+      } }));
+      return card;
+    }
+    if (c.marcado) {
+      card.appendChild(h('span', { class: 'etq ' + (c.marcado === 'Venta' ? 'verde' : ''), text: 'Marcado: ' + c.marcado }));
+      if (c.marcado === 'Venta') card.appendChild(h('button', { type: 'button', class: 'btn suave', style: 'margin-top:8px', text: '🔧 Necesita servicio', onclick: function () { formServicio(c); } }));
+      if (c.marcado === 'Venta' || c.marcado === 'Solo referidos') card.appendChild(h('button', { type: 'button', class: 'btn suave', style: 'margin-top:8px', text: 'Anotar sus referidos', onclick: function () {
+        estado = { modo: 'nueva', visita: '', referidor: { nombre: c.nombre, tel: App.tel10(c.tel), direccion: [c.direccion, c.ciudad].filter(Boolean).join(', ') } }; verNueva();
+      } }));
+      return card;
+    }
+    var botones = c.cuando === 'proxima' ? BOTONES_VISITA.filter(function (b) { return b[0] === 'reset'; }) : BOTONES_VISITA;
+    var ops = h('div', { class: 'ops', style: 'margin-top:10px' });
+    botones.forEach(function (b) {
+      ops.appendChild(h('button', { type: 'button', class: 'op ' + b[2], text: b[1], onclick: function () { marcarVisita(c, b); } }));
+    });
+    card.appendChild(h('span', { class: 'rot', text: '¿Qué pasó en la visita?' }));
+    card.appendChild(ops);
+    return card;
+  }
+
+  function horaBonita(hhmm) {
+    var m = String(hhmm || '').match(/^(\d{1,2}):(\d{2})/); if (!m) return hhmm || '';
+    var hh = Number(m[1]); return (hh % 12 || 12) + ':' + m[2] + (hh < 12 ? ' AM' : ' PM');
+  }
+
+  function marcarVisita(c, b) {
+    var txt = b[0] === 'reset' ? '¿La cita de ' + c.nombre + ' se movió? Vuelve a Yenny para reagendar.' :
+      b[0] === 'no_home' ? '¿No estaba ' + c.nombre + '? Vuelve a Yenny para reagendar.' : '¿Marcar "' + b[1].replace(/^\S+ /, '') + '" para ' + c.nombre + '?';
+    if (!confirm(txt)) return;
+    App.api('visita', { id: c.id, resultado: b[0] }).then(function (r) {
+      if (r.codigo === 'pin' || r.codigo === 'bloqueado') { pedirPin(); return; }
+      if (r.error) { App.toast(r.error); return; }
+      if (b[0] === 'venta' || b[0] === 'visita_referidos') {
+        App.toast(b[0] === 'venta' ? '¡Felicidades! Ahora anota sus referidos' : 'Ahora anota sus referidos');
+        estado = { modo: 'nueva', visita: '', referidor: r.persona }; verNueva();
+      } else { App.toast('Listo: ' + r.estado); verCitas(); }
+    }).catch(function (x) { App.toast(x.message); });
+  }
+
+  function modal(titulo, contenido) {
+    var velo = h('div', { class: 'velo', role: 'dialog', 'aria-modal': 'true', 'aria-label': titulo });
+    var cerrar = function () { if (velo.parentNode) document.body.removeChild(velo); };
+    velo.appendChild(h('div', { class: 'modal' }, h('h2', { text: titulo }), contenido(cerrar),
+      h('button', { type: 'button', class: 'btn sec', style: 'margin-top:10px', text: 'Cancelar', onclick: cerrar })));
+    document.body.appendChild(velo);
+    return cerrar;
+  }
+
+  function hoyISO() { try { return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' }); } catch (e) { return ''; } }
+
+  /** "+ Cita que saqué yo". d = {id, nombre, referidor, direccion, ciudad} si viene de un referido. */
+  function formCita(d) {
+    modal(d.id ? 'Cita para ' + d.nombre : 'Cita que saqué yo', function (cerrar) {
+      var f = {};
+      f.nombre = h('input', { type: 'text', placeholder: 'Nombre y apellido', 'aria-label': 'Nombre', autocomplete: 'off', autocapitalize: 'words' });
+      f.tel = h('input', { type: 'tel', inputmode: 'tel', placeholder: 'Teléfono', 'aria-label': 'Teléfono', autocomplete: 'off' }); App.mascaraTel(f.tel);
+      f.dir = h('input', { type: 'text', placeholder: 'Dirección', 'aria-label': 'Dirección', value: d.direccion || '', autocomplete: 'off' });
+      f.ciudad = h('input', { type: 'text', placeholder: 'Ciudad', 'aria-label': 'Ciudad', value: d.ciudad || '', autocomplete: 'off', autocapitalize: 'words' });
+      f.apto = h('input', { type: 'text', placeholder: 'Apto (opcional)', 'aria-label': 'Apartamento', autocomplete: 'off' });
+      f.fecha = h('input', { type: 'date', 'aria-label': 'Fecha', value: hoyISO(), min: hoyISO() });
+      f.hora = h('input', { type: 'time', 'aria-label': 'Hora' });
+      f.ref = h('input', { type: 'text', placeholder: '¿Quién te lo refirió? (opcional)', 'aria-label': 'Referido de', value: d.referidor || '', autocomplete: 'off' });
+      f.nota = h('input', { type: 'text', placeholder: 'Nota (opcional)', 'aria-label': 'Nota', autocomplete: 'off' });
+      var err = h('div', { 'aria-live': 'polite' });
+      var btn = h('button', { type: 'button', class: 'btn verde', style: 'margin-top:12px', text: 'Guardar cita' });
+      var enviar = function (confirmar) {
+        var datos = { id: d.id || '', nombre: f.nombre.value.trim(), tel: f.tel.value, direccion: f.dir.value.trim(), ciudad: f.ciudad.value.trim(),
+          apto: f.apto.value.trim(), fecha: f.fecha.value, hora: f.hora.value, referidor: f.ref.value.trim(), nota: f.nota.value.trim(), confirmar: !!confirmar };
+        var mal = '';
+        if (!d.id && !datos.nombre) mal = 'Falta el nombre.';
+        else if (!d.id && App.tel10(datos.tel).length !== 10) mal = 'El teléfono debe tener 10 números.';
+        else if (!datos.direccion) mal = 'Falta la dirección.';
+        else if (!datos.fecha || !datos.hora) mal = 'Faltan la fecha y la hora.';
+        if (mal) { App.limpiar(err).appendChild(h('div', { class: 'aviso mal', text: mal })); return; }
+        btn.disabled = true; btn.textContent = 'Guardando…';
+        App.api('citaInstantanea', datos).then(function (r) {
+          btn.disabled = false; btn.textContent = 'Guardar cita';
+          if (r.codigo === 'pin' || r.codigo === 'bloqueado') { cerrar(); pedirPin(); return; }
+          if (r.repetidos) {
+            if (confirm(r.repetidos[0].texto + ' ¿Guardar igual?')) enviar(true);
+            return;
+          }
+          if (r.error) { App.limpiar(err).appendChild(h('div', { class: 'aviso mal', text: r.error })); return; }
+          cerrar();
+          App.toast(r.citaCal === 'error' ? 'Cita guardada, pero NO entró al calendario. Avísale a David.' : 'Cita guardada: Yenny ya la ve');
+          if (document.querySelector('[aria-selected="true"]') && tabs.citas.getAttribute('aria-selected') === 'true') verCitas();
+        }).catch(function (x) { btn.disabled = false; btn.textContent = 'Guardar cita'; App.limpiar(err).appendChild(h('div', { class: 'aviso mal', text: x.message })); });
+      };
+      btn.addEventListener('click', function () { enviar(false); });
+      return h('div', {},
+        d.id ? null : h('div', {}, h('span', { class: 'rot', text: 'Nombre' }), f.nombre, h('span', { class: 'rot', text: 'Teléfono' }), f.tel),
+        h('span', { class: 'rot', text: 'Dirección' }), f.dir,
+        h('div', { class: 'fila2', style: 'margin-top:8px' }, f.ciudad, f.apto),
+        h('span', { class: 'rot', text: 'Fecha y hora (California)' }), h('div', { class: 'fila2' }, f.fecha, f.hora),
+        d.id ? null : h('div', {}, h('span', { class: 'rot', text: 'Referido de' }), f.ref),
+        h('span', { class: 'rot', text: 'Nota' }), f.nota, err, btn);
+    });
+  }
+
+  function formServicio(c) {
+    modal('Servicio para ' + c.nombre, function (cerrar) {
+      var tipo = '';
+      var chips = h('div', { class: 'chips' });
+      ['Instalar filtro', 'Curar ollas', 'Otro'].forEach(function (t) {
+        chips.appendChild(h('button', { type: 'button', class: 'chip', 'aria-pressed': 'false', text: t, onclick: function (e) {
+          Array.prototype.forEach.call(chips.children, function (x) { x.setAttribute('aria-pressed', 'false'); });
+          e.currentTarget.setAttribute('aria-pressed', 'true'); tipo = t;
+        } }));
+      });
+      var det = h('input', { type: 'text', placeholder: 'Detalle (opcional)', 'aria-label': 'Detalle del servicio', autocomplete: 'off' });
+      var fecha = h('input', { type: 'date', 'aria-label': 'Para cuándo (opcional)', min: hoyISO() });
+      var err = h('div', { 'aria-live': 'polite' });
+      var btn = h('button', { type: 'button', class: 'btn verde', style: 'margin-top:12px', text: 'Avisar a Yenny', onclick: function () {
+        if (!tipo) { App.limpiar(err).appendChild(h('div', { class: 'aviso mal', text: 'Elige qué servicio necesita.' })); return; }
+        btn.disabled = true;
+        App.api('servicio', { id: c.id, paso: 'pedir', tipo: tipo, detalle: det.value.trim(), fecha: fecha.value }).then(function (r) {
+          btn.disabled = false;
+          if (r.error) { App.limpiar(err).appendChild(h('div', { class: 'aviso mal', text: r.error })); return; }
+          cerrar(); App.toast('Listo: Yenny lo ve en Post venta');
+        }).catch(function (x) { btn.disabled = false; App.limpiar(err).appendChild(h('div', { class: 'aviso mal', text: x.message })); });
+      } });
+      return h('div', {}, h('span', { class: 'rot', text: '¿Qué necesita?' }), chips, h('span', { class: 'rot', text: 'Detalle' }), det,
+        h('span', { class: 'rot', text: 'Para cuándo (opcional)' }), fecha, err, btn);
+    });
   }
 })();
