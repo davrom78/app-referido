@@ -362,7 +362,8 @@
         (c.tipo === 'servicio' ? ' · 🔧 ' + c.servicio : '') }),
       h('h3', { style: 'font-size:21px;margin:2px 0', text: c.nombre }),
       h('div', { class: 'sub', text: dir || 'Sin dirección' }),
-      h('div', { class: 'sub', text: 'De ' + c.referidor + (c.origen === 'Cita instantánea' ? ' · la sacaste tú' : '') }),
+      h('div', { class: 'sub', text: c.origen === 'App1000' ? 'Cita de App1000 (la agendó Yenny)' : 'De ' + c.referidor + (c.origen === 'Cita instantánea' ? ' · la sacaste tú' : '') }),
+      c.origen === 'App1000' ? h('span', { class: 'etq morado', text: 'App1000' }) : null,
       c.extra ? h('div', { class: 'aviso ojo', text: '⚠️ ' + c.extra }) : null,
       h('a', { class: 'btn sec', href: 'tel:' + c.telE164, style: 'margin-top:8px', text: '📞 ' + c.tel }));
     if (c.tipo === 'servicio') {
@@ -375,7 +376,8 @@
     }
     if (c.marcado) {
       card.appendChild(h('span', { class: 'etq ' + (c.marcado === 'Venta' ? 'verde' : ''), text: 'Marcado: ' + c.marcado }));
-      if (c.marcado === 'Venta') card.appendChild(h('button', { type: 'button', class: 'btn suave', style: 'margin-top:8px', text: '🔧 Necesita servicio', onclick: function () { formServicio(c); } }));
+      if (c.marcado === 'Venta' && c.origen !== 'App1000') card.appendChild(h('button', { type: 'button', class: 'btn suave', style: 'margin-top:8px', text: '🔧 Necesita servicio', onclick: function () { formServicio(c); } }));
+      // Siguiente fase (pendiente): aquí irán "Sorteo + permiso" (lo llena el cliente en su propio formulario) y "Pedir reseña de Google".
       if (c.marcado === 'Venta' || c.marcado === 'Solo referidos') card.appendChild(h('button', { type: 'button', class: 'btn suave', style: 'margin-top:8px', text: 'Anotar sus referidos', onclick: function () {
         estado = { modo: 'nueva', visita: '', referidor: { nombre: c.nombre, tel: App.tel10(c.tel), direccion: [c.direccion, c.ciudad].filter(Boolean).join(', ') } }; verNueva();
       } }));
@@ -406,7 +408,7 @@
       if (b[0] === 'venta' || b[0] === 'visita_referidos') {
         App.toast(b[0] === 'venta' ? '¡Felicidades! Ahora anota sus referidos' : 'Ahora anota sus referidos');
         estado = { modo: 'nueva', visita: '', referidor: r.persona }; verNueva();
-      } else { App.toast('Listo: ' + r.estado); verCitas(); }
+      } else { App.toast(r.estado); verCitas(); }
     }).catch(function (x) { App.toast(x.message); });
   }
 
