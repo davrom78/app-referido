@@ -267,7 +267,7 @@
         h('span', { class: 'rot', text: 'Cita con ' + f.vendedorNombre + ' (hora de California)' }),
         h('div', { class: 'fila2' }, fc, hc),
         h('div', { style: 'margin-top:8px' }, dir),
-        h('div', { class: 'fila2', style: 'margin-top:8px' }, ciu, apto),
+        h('div', { class: 'fila2', style: 'margin-top:8px' }, App.ciudad(ciu), apto),
         h('p', { class: 'sub', text: 'Le llega la invitación a ' + f.vendedorNombre + ' y a ti.' })));
       elegido.campos = function () { return { fecha_cita: fc.value, hora_cita: hc.value, direccion: dir.value.trim(), ciudad: ciu.value.trim(), apto: apto.value.trim() }; };
     }

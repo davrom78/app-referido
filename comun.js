@@ -137,6 +137,39 @@ var App = (function () {
     catch (e) { return ''; }
   }
 
+
+  // ---- Ciudad con autocompletado (misma lista y estilo que drcompany.online) ----
+  var CIUDADES = ["Riverside", "Moreno Valley", "Corona", "Jurupa Valley", "Eastvale", "Norco", "Perris", "Menifee", "Murrieta", "Temecula", "Hemet", "San Jacinto", "Lake Elsinore", "Wildomar", "Canyon Lake", "Banning", "Beaumont", "Calimesa", "Coachella", "Indio", "Palm Springs", "Palm Desert", "La Quinta", "Cathedral City", "Desert Hot Springs", "Blythe", "Mira Loma", "Mead Valley", "Nuevo", "Romoland", "Winchester", "Sun City", "Home Gardens", "Highgrove", "March Air Reserve Base", "San Bernardino", "Fontana", "Rancho Cucamonga", "Ontario", "Rialto", "Colton", "Chino", "Chino Hills", "Upland", "Montclair", "Redlands", "Highland", "Loma Linda", "Yucaipa", "Bloomington", "Grand Terrace", "Mentone", "Muscoy", "Victorville", "Hesperia", "Apple Valley", "Adelanto", "Barstow", "Twentynine Palms", "Yucca Valley", "Big Bear Lake", "Los Angeles", "Long Beach", "Pomona", "Pasadena", "Glendale", "Burbank", "El Monte", "West Covina", "Norwalk", "Downey", "Whittier", "Alhambra", "Baldwin Park", "Lakewood", "Bellflower", "Pico Rivera", "Montebello", "Monterey Park", "La Puente", "Covina", "Azusa", "Glendora", "San Dimas", "Diamond Bar", "Walnut", "Rowland Heights", "Hacienda Heights", "Compton", "Carson", "Inglewood", "Hawthorne", "Torrance", "Lancaster", "Palmdale", "Santa Clarita", "South Gate", "Huntington Park", "Lynwood", "Paramount", "Cerritos", "Arcadia", "Rosemead", "South El Monte", "Industry", "Anaheim", "Santa Ana", "Orange", "Garden Grove", "Fullerton", "Buena Park", "Placentia", "Yorba Linda", "Costa Mesa", "Irvine", "Huntington Beach", "La Habra", "San Diego", "Escondido", "Oceanside", "Vista", "San Marcos", "Fallbrook", "Chula Vista", "El Cajon"];
+  /** Recibe el <input> de ciudad y devuelve una cajita con la lista desplegable. Usar la cajita en el diseño. */
+  function ciudad(inp) {
+    var lista = h('ul', { class: 'ciu-lista', role: 'listbox', hidden: true });
+    var caja = h('div', { class: 'ciu-caja' }, inp, lista);
+    inp.setAttribute('autocomplete', 'off'); inp.setAttribute('autocapitalize', 'words');
+    function cerrar() { lista.hidden = true; lista.textContent = ''; }
+    function pintar() {
+      var t = inp.value.trim().toLowerCase(); lista.textContent = '';
+      if (t.length < 2) { cerrar(); return; }
+      var m = CIUDADES.filter(function (c) { return c.toLowerCase().indexOf(t) === 0; })
+        .concat(CIUDADES.filter(function (c) { var x = c.toLowerCase(); return x.indexOf(t) > 0; })).slice(0, 8);
+      m.forEach(function (c) {
+        lista.appendChild(h('li', { class: 'ciu-item', role: 'option', text: c,
+          onmousedown: function (e) { e.preventDefault(); inp.value = c; cerrar(); inp.dispatchEvent(new Event('change')); } }));
+      });
+      lista.appendChild(h('li', { class: 'ciu-item ciu-otra', role: 'option', text: m.length ? '✏️ Otra ciudad (usar lo que escribí)' : '✏️ Otra ciudad o estado: escríbela',
+        onmousedown: function (e) { e.preventDefault(); cerrar(); } }));
+      lista.hidden = false;
+    }
+    inp.addEventListener('input', pintar);
+    inp.addEventListener('focus', pintar);
+    inp.addEventListener('blur', function () {
+      setTimeout(cerrar, 150);
+      var t = inp.value.trim().toLowerCase();                       // si la escribió igual pero en minúsculas, la deja bien escrita
+      var ok = CIUDADES.filter(function (c) { return c.toLowerCase() === t; })[0];
+      if (ok) inp.value = ok;
+    });
+    return caja;
+  }
+
   // Service worker: solo guarda la pantalla (nunca datos de clientes).
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
@@ -144,5 +177,5 @@ var App = (function () {
 
   return { h: h, api: api, toast: toast, limpiar: limpiar, leerToken: leerToken, pantallaPin: pantallaPin, sinLink: sinLink,
     olvidarPin: olvidarPin, guardarLocal: guardarLocal, leerLocal: leerLocal, borrarLocal: borrarLocal,
-    tel10: tel10, telBonito: telBonito, mascaraTel: mascaraTel, horaCalifornia: horaCalifornia };
+    tel10: tel10, telBonito: telBonito, mascaraTel: mascaraTel, horaCalifornia: horaCalifornia, ciudad: ciudad };
 })();

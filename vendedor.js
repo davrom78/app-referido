@@ -97,7 +97,7 @@
     r.el = h('section', { class: 'card ref', 'aria-label': 'Referido ' + n },
       h('div', { class: 'cab' }, h('h3', {}, h('span', { class: 'num', text: String(n) }), 'Referido')),
       r.nombre,
-      h('div', { class: 'fila2', style: 'margin-top:8px' }, r.tel, r.ciudad),
+      h('div', { class: 'fila2', style: 'margin-top:8px' }, r.tel, App.ciudad(r.ciudad)),
       h('span', { class: 'rot', text: 'Relación' }), r.relacion, chipsRel,
       h('span', { class: 'rot', text: 'Mejor hora para llamar' }), chipsHora,
       h('span', { class: 'rot', text: 'Dato extra' }), r.extra,
@@ -465,7 +465,7 @@
       return h('div', {},
         d.id ? null : h('div', {}, h('span', { class: 'rot', text: 'Nombre' }), f.nombre, h('span', { class: 'rot', text: 'Teléfono' }), f.tel),
         h('span', { class: 'rot', text: 'Dirección' }), f.dir,
-        h('div', { class: 'fila2', style: 'margin-top:8px' }, f.ciudad, f.apto),
+        h('div', { class: 'fila2', style: 'margin-top:8px' }, App.ciudad(f.ciudad), f.apto),
         h('span', { class: 'rot', text: 'Fecha y hora (California)' }), h('div', { class: 'fila2' }, f.fecha, f.hora),
         d.id ? null : h('div', {}, h('span', { class: 'rot', text: 'Referido de' }), f.ref),
         h('span', { class: 'rot', text: 'Nota' }), f.nota, err, btn);
