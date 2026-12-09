@@ -345,7 +345,9 @@
       App.limpiar(res);
       if (r.codigo === 'pin' || r.codigo === 'bloqueado') { pedirPin(); return; }
       if (r.error) { res.appendChild(h('div', { class: 'aviso mal', text: r.error })); return; }
-      var grupos = [['hoy', 'Hoy'], ['pendiente', 'Sin marcar (días pasados)'], ['proxima', 'Próximas']];
+      // Una cita de otro día que ya marcaste hoy va a "Ya marcadas", no a "Sin marcar".
+      r.citas.forEach(function (c) { if (c.marcado && c.cuando === 'pendiente') c.cuando = 'marcada'; });
+      var grupos = [['hoy', 'Hoy'], ['pendiente', 'Sin marcar (días pasados)'], ['proxima', 'Próximas'], ['marcada', 'Ya marcadas hoy']];
       var algo = false;
       grupos.forEach(function (g) {
         var l = r.citas.filter(function (c) { return c.cuando === g[0]; });
