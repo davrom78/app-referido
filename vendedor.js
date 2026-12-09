@@ -438,7 +438,7 @@
     }).catch(function (x) { enviando = false; if (alTerminar) alTerminar(); App.toast(x.message); });
   }
 
-  /** Venta: qué compró (lo verá Yenny con los referidos) y cuánto (solo para David y el vendedor). */
+  /** Venta: qué compró y cuánto. Yenny ve las dos cosas (cobra comisión por la venta). */
   function formVenta(c) {
     modal('💰 Venta a ' + c.nombre, function (cerrar) {
       var elegidos = [];
@@ -452,7 +452,7 @@
         chips.appendChild(bt);
       });
       var detalle = h('input', { type: 'text', placeholder: 'Detalle (opcional): ej. sartén de 10", filtro con prefiltro', 'aria-label': 'Detalle de la compra', autocomplete: 'off' });
-      var monto = h('input', { type: 'text', inputmode: 'decimal', placeholder: 'Total $ (opcional, Yenny no lo ve)', 'aria-label': 'Total de la venta', autocomplete: 'off' });
+      var monto = h('input', { type: 'text', inputmode: 'decimal', placeholder: 'Total de la venta $ (Yenny lo ve: es su comisión)', 'aria-label': 'Total de la venta', autocomplete: 'off' });
       var btn = h('button', { type: 'button', class: 'btn verde', style: 'margin-top:12px', text: '💰 Guardar venta', onclick: function () {
         if (!elegidos.length && !detalle.value.trim()) { App.toast('Toca qué compró'); return; }
         btn.disabled = true; btn.textContent = 'Guardando…';

@@ -189,6 +189,7 @@
       f.direccion ? h('div', { class: 'sub', style: 'margin-top:6px', text: 'Dirección: ' + f.direccion + (f.apto ? ' #' + f.apto : '') }) : null,
       f.repetido ? h('div', { class: 'aviso mal', text: 'Este número también está en: ' + f.repetido }) : null,
       f.fechaCita ? h('div', { class: 'aviso ok', text: 'Cita: ' + f.fechaCita + ' ' + f.horaCita }) : null,
+      f.montoVenta ? h('div', { class: 'aviso ok', text: '💰 Venta: $' + f.montoVenta + (f.compra ? ' · ' + f.compra : '') + ' (dato interno: no se le dice al cliente)' }) : null,
       f.notas ? h('details', { class: 'extra' }, h('summary', { text: 'Historial (' + f.intentos + ' llamadas)' }), h('div', { class: 'hist', text: f.notas })) : null));
 
     if (f.grupo === 'ventas' || f.grupo === 'postventa') { cuerpo.appendChild(panelServicio(f, grupo)); return; }
