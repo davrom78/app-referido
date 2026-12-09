@@ -184,6 +184,7 @@
       h('div', {}, h('b', { text: f.referidor }), f.relacion ? ' · ' + f.relacion : ''),
       h('div', { class: 'sub', text: (f.telReferidor || '') + (f.dirReferidor ? ' · ' + f.dirReferidor : '') }),
       /"([^"]+)"/.test(f.referidor || '') ? h('div', { class: 'aviso ok', text: '💡 Sus amigos la conocen como «' + /"([^"]+)"/.exec(f.referidor)[1] + '». Usa ese nombre: «te hablo de parte de ' + /"([^"]+)"/.exec(f.referidor)[1] + ', tu amiga».' }) : null,
+      f.compraReferidor ? h('div', { class: 'aviso ok', text: '🛍️ ' + String(f.referidor || '').replace(/\s*"[^"]*"/, '').split(' ')[0] + ' compró: ' + f.compraReferidor + '. Úsalo: «tu ' + (f.relacion || 'amiga').toLowerCase() + ' ya tiene su ' + f.compraReferidor.split(/[,·]/)[0].trim().toLowerCase() + '…»' }) : null,
       f.extra ? h('div', { class: 'aviso ojo', text: '⚠️ ' + f.extra }) : null,
       f.direccion ? h('div', { class: 'sub', style: 'margin-top:6px', text: 'Dirección: ' + f.direccion + (f.apto ? ' #' + f.apto : '') }) : null,
       f.repetido ? h('div', { class: 'aviso mal', text: 'Este número también está en: ' + f.repetido }) : null,

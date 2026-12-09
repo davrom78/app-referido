@@ -211,7 +211,7 @@
 
     guardarBorrador();
     var btn = pie.querySelector('button'); btn.disabled = true; btn.textContent = 'Guardando…';
-    App.api('guardar', { referidor: { nombre: conAlias(nombre, campos.alias.value), tel: tel, direccion: campos.dir.value.trim() },
+    App.api('guardar', { referidor: { nombre: conAlias(nombre, campos.alias.value), compra: (estado.referidor && estado.referidor.compra) || '', tel: tel, direccion: campos.dir.value.trim() },
       referidos: leerReferidos(), visita: estado.visita || '', confirmar: !!confirmar })
       .then(function (r) {
         btn.disabled = false; actualizarPie();
@@ -408,18 +408,63 @@
     var hh = Number(m[1]); return (hh % 12 || 12) + ':' + m[2] + (hh < 12 ? ' AM' : ' PM');
   }
 
+  var PRODUCTOS = ['Sartenes', 'Ollas', 'Juego completo', 'Filtro de agua', 'Prefiltro', 'Extractor', 'Licuadora', 'Cuchillos', 'Olla de presión', 'Otro'];
+
   function marcarVisita(c, b) {
-    var txt = b[0] === 'reset' ? '¿La cita de ' + c.nombre + ' se movió? Vuelve a Yenny para reagendar.' :
-      b[0] === 'no_home' ? '¿No estaba ' + c.nombre + '? Vuelve a Yenny para reagendar.' : '¿Marcar "' + b[1].replace(/^\S+ /, '') + '" para ' + c.nombre + '?';
-    if (!confirm(txt)) return;
-    App.api('visita', { id: c.id, resultado: b[0] }).then(function (r) {
+    if (b[0] === 'venta') { formVenta(c); return; }
+    if (b[0] === 'reset' || b[0] === 'no_home') {
+      if (!confirm(b[0] === 'reset' ? '¿La cita de ' + c.nombre + ' se movió? Vuelve a Yenny para reagendar.' : '¿No estaba ' + c.nombre + '? Vuelve a Yenny para reagendar.')) return;
+    }
+    enviarVisita(c, { id: c.id, resultado: b[0] });
+  }
+
+  /** Un solo envío: bloquea los botones mientras el servidor responde (antes había que tocar 2 veces). */
+  var enviando = false;
+  function enviarVisita(c, datos, alTerminar) {
+    if (enviando) return;
+    enviando = true;
+    App.toast('Guardando…');
+    App.api('visita', datos).then(function (r) {
+      enviando = false;
+      if (alTerminar) alTerminar();
       if (r.codigo === 'pin' || r.codigo === 'bloqueado') { pedirPin(); return; }
       if (r.error) { App.toast(r.error); return; }
-      if (b[0] === 'venta' || b[0] === 'visita_referidos') {
-        App.toast(b[0] === 'venta' ? '¡Felicidades! Ahora anota sus referidos' : 'Ahora anota sus referidos');
-        estado = { modo: 'nueva', visita: '', referidor: r.persona }; verNueva();
-      } else { App.toast(r.estado); verCitas(); }
-    }).catch(function (x) { App.toast(x.message); });
+      if (datos.resultado === 'venta' || datos.resultado === 'visita_referidos') {
+        App.toast(datos.resultado === 'venta' ? '¡Felicidades! Ahora anota sus referidos' : 'Ahora anota sus referidos');
+        var p = r.persona || { nombre: c.nombre, tel: App.tel10(c.tel), direccion: [c.direccion, c.ciudad].filter(Boolean).join(', ') };
+        if (datos.compra) p.compra = datos.compra;
+        estado = { modo: 'nueva', visita: '', referidor: p }; verNueva();
+      } else { App.toast(r.estado || 'Listo'); verCitas(); }
+    }).catch(function (x) { enviando = false; if (alTerminar) alTerminar(); App.toast(x.message); });
+  }
+
+  /** Venta: qué compró (lo verá Yenny con los referidos) y cuánto (solo para David y el vendedor). */
+  function formVenta(c) {
+    modal('💰 Venta a ' + c.nombre, function (cerrar) {
+      var elegidos = [];
+      var chips = h('div', { class: 'chips', role: 'group', 'aria-label': 'Qué compró' });
+      PRODUCTOS.forEach(function (p) {
+        var bt = h('button', { type: 'button', class: 'chip', 'aria-pressed': 'false', text: p, onclick: function () {
+          var on = bt.getAttribute('aria-pressed') !== 'true';
+          bt.setAttribute('aria-pressed', on ? 'true' : 'false');
+          if (on) elegidos.push(p); else elegidos = elegidos.filter(function (x) { return x !== p; });
+        } });
+        chips.appendChild(bt);
+      });
+      var detalle = h('input', { type: 'text', placeholder: 'Detalle (opcional): ej. sartén de 10", filtro con prefiltro', 'aria-label': 'Detalle de la compra', autocomplete: 'off' });
+      var monto = h('input', { type: 'text', inputmode: 'decimal', placeholder: 'Total $ (opcional, Yenny no lo ve)', 'aria-label': 'Total de la venta', autocomplete: 'off' });
+      var btn = h('button', { type: 'button', class: 'btn verde', style: 'margin-top:12px', text: '💰 Guardar venta', onclick: function () {
+        if (!elegidos.length && !detalle.value.trim()) { App.toast('Toca qué compró'); return; }
+        btn.disabled = true; btn.textContent = 'Guardando…';
+        var compra = elegidos.join(', ') + (detalle.value.trim() ? (elegidos.length ? ' · ' : '') + detalle.value.trim() : '');
+        enviarVisita(c, { id: c.id, resultado: 'venta', compra: compra, monto: monto.value.replace(/[^\d.]/g, '') }, function () { cerrar(); });
+      } });
+      return h('div', {},
+        h('span', { class: 'rot', style: 'margin-top:0', text: '¿Qué compró? (toca uno o varios)' }), chips,
+        h('div', { style: 'margin-top:8px' }, detalle),
+        h('div', { style: 'margin-top:8px' }, monto),
+        btn);
+    });
   }
 
   function modal(titulo, contenido) {
