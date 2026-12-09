@@ -129,7 +129,7 @@
   function guardarBorrador() {
     if (!campos.nombre) return;
     App.guardarLocal('borrador', { estado: estado, guardado: Date.now(),
-      referidor: { nombre: campos.nombre.value, tel: campos.tel.value, direccion: campos.dir.value },
+      referidor: { nombre: campos.nombre.value, alias: campos.alias.value, tel: campos.tel.value, direccion: campos.dir.value },
       referidos: leerReferidos() });
   }
 
@@ -148,12 +148,15 @@
     campos.nombre = h('input', { type: 'text', autocomplete: 'off', autocapitalize: 'words', placeholder: 'Nombre y apellido', value: rf.nombre || '', readonly: fijo || null, 'aria-label': 'Nombre y apellido de la persona visitada' });
     campos.tel = h('input', { type: 'tel', inputmode: 'tel', autocomplete: 'off', placeholder: 'Teléfono', value: rf.tel ? App.telBonito(rf.tel) : '', readonly: fijo || null, 'aria-label': 'Teléfono de la persona visitada' });
     App.mascaraTel(campos.tel);
+    campos.alias = h('input', { type: 'text', autocomplete: 'off', autocapitalize: 'words', placeholder: 'Ej: Georgina, la Güera, Doña Mary (opcional)', value: rf.alias || '', 'aria-label': 'Cómo la conocen sus amigos' });
+    if (fijo) campos.alias.setAttribute('readonly', '');
     campos.dir = h('input', { type: 'text', autocomplete: 'off', placeholder: 'Dirección donde vive', value: rf.direccion || '', readonly: fijo || null, 'aria-label': 'Dirección de la persona visitada' });
-    [campos.nombre, campos.tel, campos.dir].forEach(function (x) { x.addEventListener('input', guardarBorradorPronto); });
+    [campos.nombre, campos.alias, campos.tel, campos.dir].forEach(function (x) { x.addEventListener('input', guardarBorradorPronto); });
     var ahora = new Date().toLocaleString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit' });
     cuerpo.appendChild(h('section', { class: 'card' },
       h('h2', { text: fijo ? 'Agregar más referidos de:' : '1. Persona visitada' }),
       h('span', { class: 'rot', style: 'margin-top:0', text: 'Nombre y apellido' }), campos.nombre,
+      fijo ? null : h('span', { class: 'rot', text: '¿Cómo la conocen sus amigos? (apodo o nombre que usa)' }), fijo ? null : campos.alias,
       h('span', { class: 'rot', text: 'Teléfono' }), campos.tel,
       h('span', { class: 'rot', text: 'Dirección' }), campos.dir,
       h('p', { class: 'sub', style: 'margin:8px 0 0', text: 'Fecha y hora: ' + ahora + ' (se guarda sola)' })));
@@ -185,6 +188,13 @@
     m.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
+  /** El apodo viaja pegado al nombre, entre comillas: María Georgina Nuñez "la Güera". Así Yenny lo ve en cada referido. */
+  function conAlias(nombre, alias) {
+    alias = (alias || '').trim().replace(/"/g, '');
+    if (!alias || nombre.toLowerCase().indexOf(alias.toLowerCase()) >= 0 && nombre.indexOf('"') >= 0) return nombre;
+    return nombre + ' "' + alias + '"';
+  }
+
   function guardar(confirmar) {
     var nombre = campos.nombre.value.trim(), tel = App.tel10(campos.tel.value);
     if (!nombre) { campos.nombre.setAttribute('aria-invalid', 'true'); campos.nombre.focus(); mostrar('mal', 'Falta el nombre de la persona visitada.'); return; }
@@ -201,7 +211,7 @@
 
     guardarBorrador();
     var btn = pie.querySelector('button'); btn.disabled = true; btn.textContent = 'Guardando…';
-    App.api('guardar', { referidor: { nombre: nombre, tel: tel, direccion: campos.dir.value.trim() },
+    App.api('guardar', { referidor: { nombre: conAlias(nombre, campos.alias.value), tel: tel, direccion: campos.dir.value.trim() },
       referidos: leerReferidos(), visita: estado.visita || '', confirmar: !!confirmar })
       .then(function (r) {
         btn.disabled = false; actualizarPie();

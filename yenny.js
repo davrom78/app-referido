@@ -183,6 +183,7 @@
       h('span', { class: 'rot', style: 'margin-top:0', text: 'Referido de ' + f.vendedorNombre }),
       h('div', {}, h('b', { text: f.referidor }), f.relacion ? ' · ' + f.relacion : ''),
       h('div', { class: 'sub', text: (f.telReferidor || '') + (f.dirReferidor ? ' · ' + f.dirReferidor : '') }),
+      /"([^"]+)"/.test(f.referidor || '') ? h('div', { class: 'aviso ok', text: '💡 Sus amigos la conocen como «' + /"([^"]+)"/.exec(f.referidor)[1] + '». Usa ese nombre: «te hablo de parte de ' + /"([^"]+)"/.exec(f.referidor)[1] + ', tu amiga».' }) : null,
       f.extra ? h('div', { class: 'aviso ojo', text: '⚠️ ' + f.extra }) : null,
       f.direccion ? h('div', { class: 'sub', style: 'margin-top:6px', text: 'Dirección: ' + f.direccion + (f.apto ? ' #' + f.apto : '') }) : null,
       f.repetido ? h('div', { class: 'aviso mal', text: 'Este número también está en: ' + f.repetido }) : null,
