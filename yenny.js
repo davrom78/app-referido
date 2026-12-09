@@ -1,5 +1,7 @@
 // App Referido de Yenny: elegir vendedor, buscar, llamar, anotar resultado, volver a llamar y agendar cita.
 'use strict';
+// Apodo del referidor: columna nueva (v5) o, en filas viejas, el que quedó entre comillas en el nombre.
+function apodoDe(f) { if (f.apodoReferidor) return f.apodoReferidor; var m = /"([^"]+)"/.exec(f.referidor || ''); return m ? m[1] : ''; }
 (function () {
   var h = App.h, app = document.getElementById('app');
   var info = { vendedores: [], correo: '' };
@@ -183,7 +185,7 @@
       h('span', { class: 'rot', style: 'margin-top:0', text: 'Referido de ' + f.vendedorNombre }),
       h('div', {}, h('b', { text: f.referidor }), f.relacion ? ' · ' + f.relacion : ''),
       h('div', { class: 'sub', text: (f.telReferidor || '') + (f.dirReferidor ? ' · ' + f.dirReferidor : '') }),
-      /"([^"]+)"/.test(f.referidor || '') ? h('div', { class: 'aviso ok', text: '💡 Sus amigos la conocen como «' + /"([^"]+)"/.exec(f.referidor)[1] + '». Usa ese nombre: «te hablo de parte de ' + /"([^"]+)"/.exec(f.referidor)[1] + ', tu amiga».' }) : null,
+      apodoDe(f) ? h('div', { class: 'aviso ok', text: '💡 Sus amigos la conocen como «' + apodoDe(f) + '». Usa ese nombre: «te hablo de parte de ' + apodoDe(f) + ', tu amiga».' }) : null,
       f.compraReferidor ? h('div', { class: 'aviso ok', text: '🛍️ ' + String(f.referidor || '').replace(/\s*"[^"]*"/, '').split(' ')[0] + ' compró: ' + f.compraReferidor + '. Úsalo: «tu ' + (f.relacion || 'amiga').toLowerCase() + ' ya tiene su ' + f.compraReferidor.split(/[,·]/)[0].trim().toLowerCase() + '…»' }) : null,
       f.extra ? h('div', { class: 'aviso ojo', text: '⚠️ ' + f.extra }) : null,
       f.direccion ? h('div', { class: 'sub', style: 'margin-top:6px', text: 'Dirección: ' + f.direccion + (f.apto ? ' #' + f.apto : '') }) : null,

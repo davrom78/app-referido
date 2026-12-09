@@ -188,13 +188,6 @@
     m.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
-  /** El apodo viaja pegado al nombre, entre comillas: María Georgina Nuñez "la Güera". Así Yenny lo ve en cada referido. */
-  function conAlias(nombre, alias) {
-    alias = (alias || '').trim().replace(/"/g, '');
-    if (!alias || nombre.toLowerCase().indexOf(alias.toLowerCase()) >= 0 && nombre.indexOf('"') >= 0) return nombre;
-    return nombre + ' "' + alias + '"';
-  }
-
   function guardar(confirmar) {
     var nombre = campos.nombre.value.trim(), tel = App.tel10(campos.tel.value);
     if (!nombre) { campos.nombre.setAttribute('aria-invalid', 'true'); campos.nombre.focus(); mostrar('mal', 'Falta el nombre de la persona visitada.'); return; }
@@ -211,7 +204,7 @@
 
     guardarBorrador();
     var btn = pie.querySelector('button'); btn.disabled = true; btn.textContent = 'Guardando…';
-    App.api('guardar', { referidor: { nombre: conAlias(nombre, campos.alias.value), compra: (estado.referidor && estado.referidor.compra) || '', tel: tel, direccion: campos.dir.value.trim() },
+    App.api('guardar', { referidor: { nombre: nombre, alias: campos.alias.value.trim(), compra: (estado.referidor && estado.referidor.compra) || '', tel: tel, direccion: campos.dir.value.trim() },
       referidos: leerReferidos(), visita: estado.visita || '', confirmar: !!confirmar })
       .then(function (r) {
         btn.disabled = false; actualizarPie();
@@ -285,7 +278,7 @@
         if (!r.referidores.length) { res.appendChild(h('div', { class: 'vacio', text: 'No encontré a nadie con esos números en tus referidos.' })); return; }
         r.referidores.forEach(function (x) {
           res.appendChild(h('button', { type: 'button', class: 'item', onclick: function () {
-            estado = { modo: 'agregar', visita: x.visita, referidor: { nombre: x.referidor, tel: x.tel, direccion: x.direccion } };
+            estado = { modo: 'agregar', visita: x.visita, referidor: { nombre: x.referidor, tel: x.tel, direccion: x.direccion, alias: x.apodo || '', compra: x.compra || '' } };
             verNueva();
           } }, h('b', { text: x.referidor }),
             h('span', { class: 'lin', text: x.telBonito + (x.direccion ? ' · ' + x.direccion : '') }),
