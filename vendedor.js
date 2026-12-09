@@ -305,25 +305,52 @@
     App.api('misReferidos').then(function (r) {
       if (r.codigo === 'pin' || r.codigo === 'bloqueado') { pedirPin(); return; }
       if (r.error) { App.limpiar(res).appendChild(h('div', { class: 'aviso mal', text: r.error })); return; }
+      var abiertos = {};
+      var limpiaNom = function (n) { return String(n || '').replace(/\s*"[^"]*"/, '').trim(); };
+      var itemReferido = function (x) {
+        var cls = x.resultado === 'venta' ? 'verde' : /^Cita/.test(x.estado) ? 'verde' : /^Cerrado/.test(x.estado) ? 'rojo' : /^Nuevo/.test(x.estado) ? 'mango' : '';
+        var puedeCita = ['agendo', 'venta', 'no_interesa', 'numero_malo', 'no_llamar'].indexOf(x.resultado) < 0;
+        return h('div', { class: 'item' }, h('b', { text: (x.resultado === 'venta' ? '💰 ' : '') + x.referido }),
+          puedeCita ? h('button', { type: 'button', class: 'chip', style: 'float:right;margin-top:-4px', text: '📅 Cita', 'aria-label': 'Le saqué cita a ' + x.referido,
+            onclick: function (e) { e.stopPropagation(); formCita({ id: x.id, nombre: x.referido, referidor: x.referidor, direccion: x.direccion, ciudad: x.ciudad }); } }) : null,
+          h('span', { class: 'lin', text: x.tel + (x.ciudad ? ' · ' + x.ciudad : '') + (x.relacion ? ' · ' + x.relacion : '') }),
+          h('span', { class: 'etq ' + cls, text: x.resultado === 'venta' ? 'Compró' : x.estado }));
+      };
       var pintar = function () {
         var q = filtro.value.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''), qd = q.replace(/\D/g, '');
         App.limpiar(res);
         var l = r.lista.filter(function (x) {
           if (!q) return true;
           var t = (x.referido + ' ' + x.referidor).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-          return t.indexOf(q) >= 0 || (qd.length >= 3 && App.tel10(x.tel).indexOf(qd) >= 0);
+          return t.indexOf(q) >= 0 || (qd.length >= 3 && (App.tel10(x.tel).indexOf(qd) >= 0 || App.tel10(x.telReferidor || '').indexOf(qd) >= 0));
         });
-        res.appendChild(h('p', { class: 'sub', text: l.length + ' de ' + r.lista.length + ' referidos' }));
         if (!l.length) { res.appendChild(h('div', { class: 'vacio', text: r.lista.length ? 'Nada con esa búsqueda.' : 'Todavía no tienes referidos anotados.' })); return; }
-        l.slice(0, 150).forEach(function (x) {
-          var cls = /^Cita/.test(x.estado) ? 'verde' : /^Cerrado/.test(x.estado) ? 'rojo' : /^Nuevo/.test(x.estado) ? 'mango' : '';
-          var puedeCita = ['agendo', 'venta', 'no_interesa', 'numero_malo', 'no_llamar'].indexOf(x.resultado) < 0;
-          res.appendChild(h('div', { class: 'item' }, h('b', { text: x.referido }),
-            puedeCita ? h('button', { type: 'button', class: 'chip', style: 'float:right;margin-top:-4px', text: '📅 Cita', 'aria-label': 'Le saqué cita a ' + x.referido,
-              onclick: function () { formCita({ id: x.id, nombre: x.referido, referidor: x.referidor, direccion: x.direccion, ciudad: x.ciudad }); } }) : null,
-            h('span', { class: 'lin', text: x.tel + (x.ciudad ? ' · ' + x.ciudad : '') }),
-            h('span', { class: 'lin', text: 'De ' + x.referidor + (x.relacion ? ' (' + x.relacion + ')' : '') + ' · ' + x.fecha }),
-            h('span', { class: 'etq ' + cls, text: x.estado })));
+        // Agrupa por la persona que refirió (lo más reciente arriba: la lista ya viene así)
+        var grupos = [], porClave = {};
+        l.forEach(function (x) {
+          var nom = limpiaNom(x.referidor), k = (App.tel10(x.telReferidor || '') || nom.toLowerCase());
+          var g = porClave[k];
+          if (!g) { g = porClave[k] = { k: k, nombre: nom, apodo: x.apodoReferidor || (/"([^"]+)"/.exec(x.referidor || '') || [])[1] || '', fecha: x.fecha, refs: [] }; grupos.push(g); }
+          g.refs.push(x);
+        });
+        res.appendChild(h('p', { class: 'sub', text: grupos.length + (grupos.length === 1 ? ' persona refirió · ' : ' personas refirieron · ') + l.length + ' referidos' }));
+        grupos.forEach(function (g) {
+          var citas = g.refs.filter(function (x) { return x.resultado === 'agendo' || /^Cita/.test(x.estado); }).length;
+          var ventas = g.refs.filter(function (x) { return x.resultado === 'venta'; }).length;
+          var abierto = !!q || abiertos[g.k];
+          var lista = h('div', { hidden: !abierto, style: 'margin-top:8px' }, g.refs.map(itemReferido));
+          var card = h('section', { class: 'card', style: 'cursor:pointer', role: 'button', 'aria-expanded': abierto ? 'true' : 'false', onclick: function () {
+              abiertos[g.k] = !abiertos[g.k]; lista.hidden = !abiertos[g.k]; card.setAttribute('aria-expanded', abiertos[g.k] ? 'true' : 'false');
+              flecha.textContent = abiertos[g.k] ? '▲' : '▼';
+            } });
+          var flecha = h('span', { style: 'float:right;color:#004D99', text: abierto ? '▲' : '▼' });
+          card.appendChild(flecha);
+          card.appendChild(h('h3', { style: 'font-size:20px;margin:0', text: g.nombre + (g.apodo ? ' "' + g.apodo + '"' : '') }));
+          card.appendChild(h('div', { class: 'sub', text: g.refs.length + (g.refs.length === 1 ? ' referido' : ' referidos') + ' · ' + citas + (citas === 1 ? ' cita' : ' citas') +
+            ' · ' + ventas + (ventas === 1 ? ' venta' : ' ventas') + ' · desde ' + g.fecha }));
+          if (ventas) card.appendChild(h('span', { class: 'etq verde', text: '🎁 Se ganó su regalo (' + ventas + (ventas === 1 ? ' referida compró)' : ' referidas compraron)') }));
+          card.appendChild(lista);
+          res.appendChild(card);
         });
       };
       filtro.addEventListener('input', pintar);

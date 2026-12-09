@@ -545,7 +545,8 @@ function vMisReferidos_(v) {
     out.push({ id: d[r][ix['ID']], referido: d[r][ix['Referido']], tel: d[r][ix['Teléfono']], ciudad: d[r][ix['Ciudad']],
       relacion: d[r][ix['Relación']], referidor: d[r][ix['Referidor']], fecha: String(d[r][ix['Fecha y hora']]).split(' ')[0],
       estado: d[r][ix['Estado']] || 'Nuevo', cita: d[r][ix['Fecha cita']] ? (d[r][ix['Fecha cita']] + ' ' + d[r][ix['Hora cita']]).trim() : '',
-      direccion: d[r][ix['Dirección exacta']], resultado: d[r][ix['Resultado']] });
+      direccion: d[r][ix['Dirección exacta']], resultado: d[r][ix['Resultado']],
+      telReferidor: d[r][ix['Tel. referidor']], apodoReferidor: d[r][ix['Apodo referidor']] || '', compra: d[r][ix['Compró']] || '' });
   }
   return { ok: true, nombre: v.nombre, lista: out };
 }
